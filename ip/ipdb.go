@@ -135,12 +135,18 @@ func (loc *IPDBLocator) Find(ipstr string) (*LocationInfo, error) {
 func (loc *IPDBLocator) FindByUint(ip uint32) *LocationInfo {
 	node := loc.v4Offset
 	for i := 0; i < 32; i++ {
-		if node < 0 || node >= loc.nodeCount {
+		if node < 0 {
 			return nil
+		}
+		// 叶子节点值 = nodeCount + 数据区偏移，说明记录的前缀已经结束（短于 /32），可直接取数据；
+		// 误把它当内部节点返回 nil 会让所有 IPv4 查询失败，退化为按网段展示。
+		if node >= loc.nodeCount {
+			break
 		}
 		node = loc.readNode(node, int(ip>>uint(31-i)&1))
 	}
-	if node <= loc.nodeCount {
+	// 走满 32 位仍是内部节点，说明该地址没有对应记录
+	if node < loc.nodeCount {
 		return nil
 	}
 

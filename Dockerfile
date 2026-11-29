@@ -46,6 +46,8 @@ WORKDIR /
 COPY --from=BACK --chown=$USER:$USER /go/src/casdoor/server_${BUILDX_ARCH} ./server
 COPY --from=BACK --chown=$USER:$USER /go/src/casdoor/swagger ./swagger
 COPY --from=BACK --chown=$USER:$USER /go/src/casdoor/conf/app.conf ./conf/app.conf
+# IP 库：登录提醒邮件/安全总览用它把客户端 IP 解析成地区，缺失时会退化成网段
+COPY --from=BACK --chown=$USER:$USER /go/src/casdoor/ip ./ip
 COPY --from=FRONT --chown=$USER:$USER /web/build ./web/build
 COPY --from=BACK --chown=$USER:$USER /go/src/casdoor/LICENSE ./LICENSE
 COPY --from=BACK --chown=$USER:$USER /go/src/casdoor/ee/LICENSE ./ee/LICENSE
@@ -70,6 +72,8 @@ COPY --from=BACK /go/src/casdoor/server_${BUILDX_ARCH} ./server
 COPY --from=BACK /go/src/casdoor/swagger ./swagger
 COPY --from=BACK /go/src/casdoor/docker-entrypoint.sh /docker-entrypoint.sh
 COPY --from=BACK /go/src/casdoor/conf/app.conf ./conf/app.conf
+# IP 库：登录提醒邮件/安全总览用它把客户端 IP 解析成地区，缺失时会退化成网段
+COPY --from=BACK /go/src/casdoor/ip ./ip
 COPY --from=FRONT /web/build ./web/build
 COPY --from=BACK /go/src/casdoor/LICENSE ./LICENSE
 COPY --from=BACK /go/src/casdoor/ee/LICENSE ./ee/LICENSE
