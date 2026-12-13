@@ -19,13 +19,55 @@ type signinAlertRow struct {
 	Value string
 }
 
+// signinAlertDim 本次登录命中的提醒维度，可同时命中新地区和新设备
+type signinAlertDim struct {
+	NewLocation bool
+	NewDevice   bool
+}
+
+// subject 邮件主题里描述本次登录场景的短语
+func (d signinAlertDim) subject() string {
+	if d.NewLocation && d.NewDevice {
+		return "检测到您的账号在新地区或新设备登录"
+	}
+	if d.NewLocation {
+		return "检测到您的账号在新地区登录"
+	}
+	return "检测到您的账号在新设备登录"
+}
+
+// headline 邮件正文大标题
+func (d signinAlertDim) headline() string {
+	if d.NewLocation && d.NewDevice {
+		return "检测到您的账号在新地区或新设备登录"
+	}
+	if d.NewLocation {
+		return "检测到您的账号在新地区登录"
+	}
+	return "检测到您的账号在新设备登录"
+}
+
+// intro 正文开头说明本次登录场景的一句话
+func (d signinAlertDim) intro() string {
+	if d.NewLocation && d.NewDevice {
+		return "您的账号刚刚在一台新设备和一个新地区完成了登录："
+	}
+	if d.NewLocation {
+		return "您的账号刚刚在一个新地区完成了登录："
+	}
+	return "您的账号刚刚在一台新设备上完成了登录："
+}
+
 // buildSigninRiskEmail 生成与 AMLL Hub 站内邮件一致的 HTML 登录提醒。
 // 正文里的所有动态值都已做 HTML 转义，避免用户可控的 UA / 设备名注入标签。
-func buildSigninRiskEmail(displayName, userName string, loginTime time.Time, rows []signinAlertRow) string {
+func buildSigninRiskEmail(displayName, userName string, loginTime time.Time, rows []signinAlertRow, dim signinAlertDim) string {
 	greeting := displayName
 	if greeting == "" {
 		greeting = userName
 	}
+	headline := dim.headline()
+	preheader := "您的 AMLL Hub 账号" + dim.subject() + "，请确认是否为您本人操作。"
+	intro := dim.intro()
 
 	var details strings.Builder
 	for _, row := range rows {
@@ -43,11 +85,11 @@ func buildSigninRiskEmail(displayName, userName string, loginTime time.Time, row
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>新登录提醒</title>
+<title>%[9]s</title>
 </head>
 <body style="margin:0;padding:0;background:#fbfbfd;">
 <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">
-  你的 AMLL Hub 账号有新的登录活动。
+  %[10]s
 </div>
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%%" style="background:#fbfbfd;">
 <tr>
@@ -80,14 +122,14 @@ func buildSigninRiskEmail(displayName, userName string, loginTime time.Time, row
         </table>
 
         <h1 style="margin:16px 0 4px 0;font-family:Inter,'PingFang SC','Noto Sans SC','Microsoft YaHei',system-ui,sans-serif;font-size:22px;line-height:31px;font-weight:600;color:#1d1d1f;">
-          检测到新的登录
+          %[9]s
         </h1>
         <p style="margin:0;font-family:Inter,'PingFang SC','Noto Sans SC','Microsoft YaHei',system-ui,sans-serif;font-size:13px;line-height:22px;color:#8a8a90;">
           %[3]s　·　%[4]s
         </p>
 
         <p style="margin:22px 0 10px 0;font-family:Inter,'PingFang SC','Noto Sans SC','Microsoft YaHei',system-ui,sans-serif;font-size:15px;line-height:26px;color:#535359;">
-          %[5]s，你的账号刚刚完成了一次登录：
+          %[5]s，%[11]s
         </p>
 
         <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%%" style="background:#fbfbfd;border:1px solid #ededf1;border-radius:12px;">
@@ -140,5 +182,8 @@ func buildSigninRiskEmail(displayName, userName string, loginTime time.Time, row
 		details.String(),
 		loginTime.Year(),
 		alertBrandName,
+		headline,
+		preheader,
+		intro,
 	)
 }

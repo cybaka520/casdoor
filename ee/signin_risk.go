@@ -136,22 +136,25 @@ func CheckSigninRisk(user *object.User, clientIp string, deviceId string, userAg
 		}
 
 		rows := []signinAlertRow{}
-		check := func(enabled bool, kind string, key string, row signinAlertRow) {
+		check := func(enabled bool, kind string, key string, row signinAlertRow) bool {
 			if !enabled || key == "" {
-				return
+				return false
 			}
 			trace := existing[kind+"/"+key]
-			if trace == nil && hasKind[kind] {
+			isNew := trace == nil && hasKind[kind]
+			if isNew {
 				rows = append(rows, row)
 			}
 			if err := upsertSigninTrace(user, kind, key, clientIp, userAgent, trace); err != nil {
 				logs.Warn("the sign-in trace of the user: %s is not saved: %s", user.GetId(), err.Error())
 			}
+			return isNew
 		}
 
 		location := getIpLocation(clientIp)
-		check(policy.AlertOnNewLocation, "location", location, signinAlertRow{Label: "地点", Value: location})
-		check(policy.AlertOnNewDevice, "device", object.TruncateString(deviceId, 200), signinAlertRow{Label: "设备", Value: object.TruncateString(userAgent, 200)})
+		dim := signinAlertDim{}
+		dim.NewLocation = check(policy.AlertOnNewLocation, "location", location, signinAlertRow{Label: "地点", Value: location})
+		dim.NewDevice = check(policy.AlertOnNewDevice, "device", object.TruncateString(deviceId, 200), signinAlertRow{Label: "设备", Value: object.TruncateString(userAgent, 200)})
 
 		if len(rows) == 0 || user.Email == "" {
 			return
@@ -170,8 +173,8 @@ func CheckSigninRisk(user *object.User, clientIp string, deviceId string, userAg
 			{Label: "时间", Value: now.Format("2006-01-02 15:04:05")},
 		}, rows...)
 
-		title := fmt.Sprintf("检测到你的 %s 账号有新登录", organization.DisplayName)
-		content := buildSigninRiskEmail(user.DisplayName, user.Name, now, rows)
+		title := fmt.Sprintf("检测到你的 %s 账号%s", organization.DisplayName, dim.subject())
+		content := buildSigninRiskEmail(user.DisplayName, user.Name, now, rows, dim)
 		err = sendOrganizationEmail(organization, title, content, []string{user.Email})
 		if err != nil {
 			logs.Warn("the sign-in alert to the user: %s is not sent: %s", user.GetId(), err.Error())
