@@ -173,7 +173,7 @@ func CheckSigninRisk(user *object.User, clientIp string, deviceId string, userAg
 			{Label: "时间", Value: now.Format("2006-01-02 15:04:05")},
 		}, rows...)
 
-		title := fmt.Sprintf("检测到你的 %s 账号%s", organization.DisplayName, dim.subject())
+		title := dim.subject()
 		content := buildSigninRiskEmail(user.DisplayName, user.Name, now, rows, dim)
 		err = sendOrganizationEmail(organization, title, content, []string{user.Email})
 		if err != nil {

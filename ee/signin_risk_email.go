@@ -66,7 +66,7 @@ func buildSigninRiskEmail(displayName, userName string, loginTime time.Time, row
 		greeting = userName
 	}
 	headline := dim.headline()
-	preheader := "您的 AMLL Hub 账号" + dim.subject() + "，请确认是否为您本人操作。"
+	preheader := dim.subject() + "，请确认是否为您本人操作。"
 	intro := dim.intro()
 
 	var details strings.Builder
