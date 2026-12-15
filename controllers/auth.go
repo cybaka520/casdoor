@@ -394,7 +394,7 @@ func (c *ApiController) HandleLoggedIn(application *object.Application, user *ob
 			c.ResponseError(err.Error(), nil)
 			return
 		}
-		ee.CheckSigninRisk(user, clientIp, c.Ctx.Request.Header.Get("X-Casdoor-Device"), c.Ctx.Request.UserAgent())
+		ee.CheckSigninRisk(user, clientIp, c.Ctx.Request.Header.Get("X-Casdoor-Device"), c.Ctx.Request.UserAgent(), ee.DecodeDeviceLabel(c.Ctx.Request.Header.Get("X-Device-Label")))
 
 		if authTime != 0 {
 			c.SetSession("authTime", authTime)

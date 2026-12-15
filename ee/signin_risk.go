@@ -9,6 +9,7 @@ package ee
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -113,9 +114,21 @@ func upsertSigninTrace(user *object.User, kind string, key string, clientIp stri
 	return err
 }
 
+// DecodeDeviceLabel 还原 AMLL Hub 后端拼装好的设备名（如 "Samsung Galaxy S24 Ultra · Android 14 · Chrome"）。
+// 后端用 URL 编码承载中文；头缺失或解码失败时返回空字符串，调用方回退到原始 UA。
+func DecodeDeviceLabel(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	if label, err := url.QueryUnescape(raw); err == nil {
+		return label
+	}
+	return ""
+}
+
 // CheckSigninRisk records where and on which device the user signs in, and emails the user when it is a new place
 // or a new device under the organization's security policy. The first sign-in only records.
-func CheckSigninRisk(user *object.User, clientIp string, deviceId string, userAgent string) {
+func CheckSigninRisk(user *object.User, clientIp string, deviceId string, userAgent string, deviceLabel string) {
 	policy := GetCachedSecurityPolicy(user.Owner)
 	if policy == nil || (!policy.AlertOnNewLocation && !policy.AlertOnNewDevice) {
 		return
@@ -154,7 +167,12 @@ func CheckSigninRisk(user *object.User, clientIp string, deviceId string, userAg
 		location := getIpLocation(clientIp)
 		dim := signinAlertDim{}
 		dim.NewLocation = check(policy.AlertOnNewLocation, "location", location, signinAlertRow{Label: "地点", Value: location})
-		dim.NewDevice = check(policy.AlertOnNewDevice, "device", object.TruncateString(deviceId, 200), signinAlertRow{Label: "设备", Value: object.TruncateString(userAgent, 200)})
+		// 设备行优先用后端解析好的型号；没有（老版本客户端）才退回原始 UA
+		deviceValue := object.TruncateString(userAgent, 200)
+		if deviceLabel != "" {
+			deviceValue = object.TruncateString(deviceLabel, 200)
+		}
+		dim.NewDevice = check(policy.AlertOnNewDevice, "device", object.TruncateString(deviceId, 200), signinAlertRow{Label: "设备", Value: deviceValue})
 
 		if len(rows) == 0 || user.Email == "" {
 			return
