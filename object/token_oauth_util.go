@@ -153,6 +153,9 @@ type TokenWrapper struct {
 type TokenError struct {
 	Error            string `json:"error"`
 	ErrorDescription string `json:"error_description,omitempty"`
+	// 一键登录发现手机号未注册时附带：短期注册凭证与已验证手机号（E.164）
+	SignupToken string `json:"signup_token,omitempty"`
+	SignupPhone string `json:"signup_phone,omitempty"`
 }
 
 // DPoPConfirmation holds the DPoP key confirmation claim (RFC 9449).

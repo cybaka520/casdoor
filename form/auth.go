@@ -53,6 +53,8 @@ type AuthForm struct {
 	EmailCode   string `json:"emailCode"`
 	PhoneCode   string `json:"phoneCode"`
 	CountryCode string `json:"countryCode"`
+	// OneClickSignupToken 一键登录未注册手机号时签发的一次性注册凭证，凭它免手机验证码完成注册
+	OneClickSignupToken string `json:"oneClickSignupToken"`
 
 	AutoSignin bool `json:"autoSignin"`
 

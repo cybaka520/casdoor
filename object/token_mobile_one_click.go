@@ -104,7 +104,7 @@ func GetMobileOneClickToken(application *Application, code string, scope string,
 	}
 
 	// AMLL Hub 的产品决策：一键登录不自动建号，未注册手机号一律拒绝。
-	return getMobileOneClickTokenByMobile(application, mobile, scope, host, clientIp, lang, false)
+	return getMobileOneClickTokenByMobile(application, mobile, scope, host, clientIp, lang, false, false)
 }
 
 // GetMobileOneClickH5Token handles the mobile one-click grant of the PNVS H5 SDK: "spToken"
@@ -150,11 +150,12 @@ func GetMobileOneClickH5Token(application *Application, spToken string, scope st
 		}, nil
 	}
 
-	// AMLL Hub 的产品决策：网页一键登录不自动建号，未注册手机号一律拒绝。
-	return getMobileOneClickTokenByMobile(application, mobile, scope, host, clientIp, lang, false)
+	// AMLL Hub 的产品决策：网页一键登录不自动建号；未注册手机号签发一次性注册凭证，
+	// 让注册页无需再次短信验证手机号即可完成注册。
+	return getMobileOneClickTokenByMobile(application, mobile, scope, host, clientIp, lang, false, true)
 }
 
-func getMobileOneClickTokenByMobile(application *Application, mobile string, scope string, host string, clientIp string, lang string, allowSignup bool) (*Token, *TokenError, error) {
+func getMobileOneClickTokenByMobile(application *Application, mobile string, scope string, host string, clientIp string, lang string, allowSignup bool, issueSignupToken bool) (*Token, *TokenError, error) {
 	dest, ok := util.GetE164Number(mobile, "CN")
 	if !ok {
 		return nil, &TokenError{
@@ -169,6 +170,18 @@ func getMobileOneClickTokenByMobile(application *Application, mobile string, sco
 	}
 
 	if user == nil {
+		if issueSignupToken {
+			signupToken, err := GenerateOneClickSignupToken(application.Organization, application.Name, dest)
+			if err != nil {
+				return nil, nil, err
+			}
+			return nil, &TokenError{
+				Error:            InvalidGrant,
+				ErrorDescription: "the user does not exist, and mobile one-click login is not allowed to sign up new account",
+				SignupToken:      signupToken,
+				SignupPhone:      dest,
+			}, nil
+		}
 		if !allowSignup {
 			return nil, &TokenError{
 				Error:            InvalidGrant,

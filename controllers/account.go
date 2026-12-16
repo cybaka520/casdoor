@@ -179,6 +179,22 @@ func (c *ApiController) Signup() {
 
 	userEmailVerified := false
 
+	// 一键登录未注册手机号签发的注册凭证：手机号已由运营商校验通过，注册时免手机验证码
+	oneClickSignupPhone := ""
+	if authForm.OneClickSignupToken != "" {
+		phone, err := object.VerifyOneClickSignupToken(authForm.OneClickSignupToken, application.Organization, application.Name)
+		if err != nil {
+			c.ResponseError(err.Error())
+			return
+		}
+		e164Phone, _ := util.GetE164Number(authForm.Phone, authForm.CountryCode)
+		if e164Phone != phone {
+			c.ResponseError("the phone number does not match the one-click signup token")
+			return
+		}
+		oneClickSignupPhone = phone
+	}
+
 	if application.IsSignupFieldVisible("Email") && application.GetSignupFieldRule("Email") != "No verification" && authForm.Email != "" {
 		err = object.CheckVerifyCodeWithLimitAndIp(nil, clientIp, authForm.Email, authForm.EmailCode, c.GetAcceptLanguage())
 		if err != nil {
@@ -193,10 +209,12 @@ func (c *ApiController) Signup() {
 	if application.IsSignupFieldVisible("Phone") && application.GetSignupFieldRule("Phone") != "No verification" && authForm.Phone != "" {
 		checkPhone, _ = util.GetE164Number(authForm.Phone, authForm.CountryCode)
 
-		err = object.CheckVerifyCodeWithLimitAndIp(nil, clientIp, checkPhone, authForm.PhoneCode, c.GetAcceptLanguage())
-		if err != nil {
-			c.ResponseError(err.Error())
-			return
+		if oneClickSignupPhone == "" {
+			err = object.CheckVerifyCodeWithLimitAndIp(nil, clientIp, checkPhone, authForm.PhoneCode, c.GetAcceptLanguage())
+			if err != nil {
+				c.ResponseError(err.Error())
+				return
+			}
 		}
 	}
 
@@ -339,7 +357,7 @@ func (c *ApiController) Signup() {
 		}
 	}
 
-	if checkPhone != "" {
+	if checkPhone != "" && oneClickSignupPhone == "" {
 		err = object.DisableVerificationCode(checkPhone)
 		if err != nil {
 			c.ResponseError(err.Error())
